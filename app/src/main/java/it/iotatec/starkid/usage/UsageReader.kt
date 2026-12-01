@@ -44,19 +44,44 @@ class UsageReader(context: Context) {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
-    /** Millisecondi in primo piano oggi, per pacchetto. */
-    fun usageTodayMillis(): Map<String, Long> {
+    /**
+     * Quello che si sa dell'uso di oggi, in una lettura sola.
+     *
+     * [millis] dice QUANTO ogni app e stata in primo piano: e quello su cui
+     * si misurano i limiti di tempo. [ultimoAvvio] dice QUANDO e stata
+     * aperta l'ultima volta, ed e l'ordine della riga "Riprendi" nella
+     * schermata del bambino.
+     *
+     * Stanno insieme perche si ricavano dagli stessi eventi: chiederli due
+     * volte vorrebbe dire rileggere tutta la giornata due volte ogni
+     * quindici secondi, per niente.
+     */
+    data class UsoOggi(
+        val millis: Map<String, Long>,
+        val ultimoAvvio: Map<String, Long>,
+    )
+
+    /** Un passaggio solo sugli eventi di oggi. */
+    fun oggi(): UsoOggi {
         val now = System.currentTimeMillis()
         val totals = HashMap<String, Long>()
         val openedAt = HashMap<String, Long>()
+        val ultimoAvvio = HashMap<String, Long>()
         val events = runCatching { usageStats.queryEvents(startOfToday(), now) }.getOrNull()
-            ?: return emptyMap()
+            ?: return UsoOggi(emptyMap(), emptyMap())
 
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             when (event.eventType) {
-                EVENT_RESUMED -> openedAt[event.packageName] = event.timeStamp
+                EVENT_RESUMED -> {
+                    openedAt[event.packageName] = event.timeStamp
+                    // Questo non si cancella alla chiusura: "aperta l'ultima
+                    // volta" resta vero anche quando l'app non c'e piu in
+                    // primo piano - e proprio quello il caso di una da
+                    // riprendere.
+                    ultimoAvvio[event.packageName] = event.timeStamp
+                }
                 EVENT_PAUSED, EVENT_STOPPED -> {
                     val from = openedAt.remove(event.packageName)
                     if (from != null && event.timeStamp > from) {
@@ -72,8 +97,11 @@ class UsageReader(context: Context) {
                 totals[packageName] = (totals[packageName] ?: 0L) + (now - from)
             }
         }
-        return totals
+        return UsoOggi(millis = totals, ultimoAvvio = ultimoAvvio)
     }
+
+    /** Millisecondi in primo piano oggi, per pacchetto. */
+    fun usageTodayMillis(): Map<String, Long> = oggi().millis
 
     /** Minuti usati oggi dalle sole app indicate. */
     fun minutesToday(packages: Set<String>): Int {

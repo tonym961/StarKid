@@ -109,6 +109,12 @@ fun HomeScreen(
     games: List<GameDef>,
     remainingMinutes: Int?,
     photo: ImageBitmap?,
+    /**
+     * Le app permesse riprese piu di recente, dalla piu recente. Vuota
+     * quando il bambino non ne ha ancora aperta nessuna oggi: la riga allora
+     * non compare, invece di occupare spazio con niente dentro.
+     */
+    recenti: List<AppEntry>,
     onOpenApp: (AppEntry) -> Unit,
     onOpenGame: (GameDef) -> Unit,
     onParentArea: () -> Unit,
@@ -154,6 +160,16 @@ fun HomeScreen(
                 onParentArea = onParentArea,
             )
             Spacer(Modifier.size(12.dp))
+
+            // Le app riprese di recente, quando ce ne sono. Esiste perche
+            // dentro il kiosk Android non sa dare le app recenti senza dare
+            // anche la barra col cassetto di TUTTE le app: o tutto o niente.
+            // Allora le diamo noi, con dentro solo quelle permesse, e la
+            // barra di sistema resta spenta.
+            if (recenti.isNotEmpty()) {
+                Riprendi(recenti = recenti, skin = skin, onOpenApp = onOpenApp)
+                Spacer(Modifier.size(14.dp))
+            }
 
             when {
                 tiles.isEmpty() -> EmptyState(skin, Modifier.weight(1f))
@@ -245,6 +261,84 @@ private fun Avatar(emoji: String) {
         contentAlignment = Alignment.Center,
     ) {
         Text(text = emoji, fontSize = 36.sp)
+    }
+}
+
+/**
+ * "Riprendi": le app permesse aperte da poco, in fila, un tocco per
+ * tornarci.
+ *
+ * E la risposta nostra a una cosa che Android non sa fare a meta. Dentro il
+ * kiosk le app recenti si accendono con un interruttore solo, e su un tablet
+ * quell'interruttore accende la barra di sistema con dentro il tasto che
+ * apre TUTTE le app del dispositivo: o le recenti col cassetto, o niente.
+ * Qui dentro invece ci sono solo le app che il genitore ha permesso, e la
+ * barra resta spenta.
+ *
+ * Non ci sono i giochi di StarKid: quelli sono gia a un tocco dalla griglia,
+ * e non si "riprendono" - non si e mai usciti da StarKid per giocarci.
+ */
+@Composable
+private fun Riprendi(
+    recenti: List<AppEntry>,
+    skin: Skin,
+    onOpenApp: (AppEntry) -> Unit,
+) {
+    // Il velo come in alto: la scritta "Riprendi" sta sullo sfondo, e lo
+    // sfondo puo essere una foto scelta dal genitore, dove nessun colore di
+    // testo si legge da solo.
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(skin.scrim)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Text(
+            text = "Riprendi",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.size(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            for (app in recenti) {
+                Card(
+                    onClick = { onOpenApp(app) },
+                    // fill = false: la tessera non si allarga oltre il suo
+                    // pezzo di riga, ma se il nome e corto resta piccola.
+                    // Senza, un nome lungo spingerebbe le altre fuori dallo
+                    // schermo, e con una sola app ripresa la tessera
+                    // diventerebbe una striscia larga quanto il tablet.
+                    modifier = Modifier.weight(1f, fill = false),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Image(
+                            bitmap = app.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)),
+                        )
+                        Text(
+                            text = app.label,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -5,7 +5,7 @@
 Obtainium guarda le **release** di GitHub, non i file di questa cartella.
 Nel repository ci sono due app diverse - il launcher del tablet e l'app dei
 genitori - quindi ognuna ha le sue release, con il tag che dice quale:
-`genitori-1.0.5` e `launcher-1.0.11`. Una release sola per tutte e due
+`genitori-1.0.7` e `launcher-1.0.12`. Una release sola per tutte e due
 avrebbe un numero di versione solo, e sarebbe sbagliato per una delle due.
 
 In Obtainium, "Aggiungi app":
@@ -24,7 +24,7 @@ Il repository e pubblico, quindi non serve nessun token in Obtainium.
 
 **Come si pubblica una release**, dalla radice del progetto:
 
-    GITHUB_TOKEN=... ./strumenti/pubblica-release.sh genitori 1.0.5
+    GITHUB_TOKEN=... ./strumenti/pubblica-release.sh genitori 1.0.7
 
 Il token serve a GitHub per creare la release e si passa nell'ambiente: non
 sta nello script e non va scritto in nessun file del repository. Lo script
@@ -39,6 +39,44 @@ vede solo le release: se ne pubblichi una, aggiornala anche qui.
 Qui stanno le build firmate che si installano senza compilare niente. Ci sono
 perche l'app dei genitori non passa dal Play Store: la si scarica da qui, la si
 mette sul telefono e si apre.
+
+## StarKid-1.0.12.apk - il launcher del tablet
+
+Attenzione: questa **non** e l'app dei genitori. E il launcher che sta sul
+tablet del bambino. Prima non stava qui perche si installa col cavo; c'e
+adesso perche un tablet lontano si aggiorna a mano, e per averlo a portata
+quando il cavo non c'e.
+
+Nuova la riga **Riprendi** in cima alla schermata del bambino: le ultime
+quattro app permesse che ha aperto oggi, un tocco per tornarci. Serve perche
+dentro il kiosk le app recenti Android non le sa dare da sole: o le da
+insieme alla barra di sistema - che ha dentro il tasto che apre *tutte* le
+app del tablet - o niente. Questa riga ha dentro solo le app che il genitore
+ha permesso, e la barra resta spenta. Non c'e finche non c'e niente da
+riprendere, cioe ogni mattina prima della prima app aperta.
+
+| | |
+|---|---|
+| pacchetto | `it.iotatec.starkid` |
+| versione | 1.0.12 (versionCode 12) |
+| Android minimo | 8.0 (API 26) |
+| firma | `CN=StarKid, O=iotatec, C=IT` |
+| SHA-256 del certificato | `89c9079434625bbbd4d70327807d9184d7e122210291de298462c6917781f9d5` |
+| SHA-256 del file | `a144c17896811d3e7a1a9adc342cfa0fd843170119d00e4740410f48992c594a` |
+
+**Come si installa.** Col cavo, se il tablet si raggiunge:
+
+    adb install -r dist/StarKid-1.0.12.apk
+
+Oppure a mano dal tablet, aprendo il file: la firma e la stessa, quindi
+Android la installa sopra quella che c'e e non si perde niente -
+configurazione, PIN, ruolo di Device Owner e kiosk restano. Durante
+l'aggiornamento il kiosk si apre per un attimo, perche Android ferma l'app:
+si richiude da solo in pochi secondi, appena il launcher riparte.
+
+Il launcher **non si aggiorna da solo**, a differenza dell'app dei genitori:
+un aggiornamento scaricato da se stesso vorrebbe dire che l'app che tiene
+chiuso il tablet si ferma da sola, e quel momento non lo deve decidere lei.
 
 ## StarKid-Genitori-1.0.7.apk
 
@@ -141,7 +179,7 @@ cambiare il PIN.
 | | |
 |---|---|
 | versione | 1.0.1 (versionCode 1) |
-| SHA-256 | `89c9079434625bbbd4d70327807d9184d7e122210291de298462c6917781f9d5` |
+| SHA-256 (certificato) | `89c9079434625bbbd4d70327807d9184d7e122210291de298462c6917781f9d5` |
 
 Prima di installarla, su Android serve dare il permesso "installa app sconosciute"
 all'app da cui la si apre (di solito il browser o il gestore file). Chiede

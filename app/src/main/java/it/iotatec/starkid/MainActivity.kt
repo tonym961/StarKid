@@ -112,6 +112,15 @@ import java.util.Calendar
  */
 private const val MINUTI_MANUTENZIONE = 10
 
+/**
+ * Quante app al massimo nella riga "Riprendi".
+ *
+ * Quattro: e la riga delle ultime aperte, non un secondo menu. Oltre
+ * quattro va a capo, si mangia la griglia e non si distingue piu da
+ * quello che c'e sotto - e sotto ci sono le stesse app, tutte.
+ */
+private const val RIPRESE_AL_MASSIMO = 4
+
 private enum class Screen {
     HOME,
     GAME,
@@ -302,6 +311,8 @@ class MainActivity : ComponentActivity() {
         var screen by remember { mutableStateOf(Screen.HOME) }
         var apps by remember { mutableStateOf(InstalledApps.cached()) }
         var usageMillis by remember { mutableStateOf(emptyMap<String, Long>()) }
+        // Quando, non quanto: e l'ordine della riga "Riprendi".
+        var usoRecente by remember { mutableStateOf(emptyMap<String, Long>()) }
         var status by remember { mutableStateOf(readStatus()) }
         var pinError by remember { mutableStateOf<String?>(null) }
         var photo by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -364,7 +375,9 @@ class MainActivity : ComponentActivity() {
         // concede i permessi in un'altra app e torna qui.
         LaunchedEffect(Unit) {
             while (true) {
-                usageMillis = withContext(Dispatchers.IO) { usage.usageTodayMillis() }
+                val uso = withContext(Dispatchers.IO) { usage.oggi() }
+                usageMillis = uso.millis
+                usoRecente = uso.ultimoAvvio
                 status = readStatus()
                 delay(15_000)
             }
@@ -451,6 +464,22 @@ class MainActivity : ComponentActivity() {
         val remaining = Guard.remainingMinutes(config, usedToday, today)
         val allowedApps = apps.filter { it.packageName in config.allowedPackages }
 
+        // Le ultime aperte, per la riga "Riprendi". Si ricalcola quando
+        // cambia usoRecente, che il giro dei quindici secondi aggiorna
+        // insieme ai minuti: cosi la riga segue il bambino senza una
+        // sveglia tutta sua.
+        //
+        // StarKid resta fuori anche se il genitore l'ha spuntato fra le app
+        // permesse: e l'app in primo piano adesso, quindi sarebbe sempre la
+        // prima della riga, e "riprendi StarKid" da dentro StarKid non vuol
+        // dire niente.
+        val recenti = remember(allowedApps, usoRecente) {
+            allowedApps
+                .filter { it.packageName != packageName && usoRecente.containsKey(it.packageName) }
+                .sortedByDescending { usoRecente[it.packageName] ?: 0L }
+                .take(RIPRESE_AL_MASSIMO)
+        }
+
         // Sulla schermata del bambino il tasto indietro non deve fare nulla;
         // nelle altre riporta indietro di un passo.
         BackHandler(enabled = true) {
@@ -506,6 +535,7 @@ class MainActivity : ComponentActivity() {
                     games = games,
                     remainingMinutes = remaining,
                     photo = photo,
+                    recenti = recenti,
                     onOpenApp = { launchApp(it) },
                     onOpenGame = {
                         openGame = it
